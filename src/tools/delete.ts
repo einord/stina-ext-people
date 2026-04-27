@@ -6,6 +6,7 @@
 
 import type { Tool, ToolResult, ExecutionContext } from '@stina/extension-api/runtime'
 import { PeopleRepository } from '../db/repository.js'
+import { ensureArchiveScheduled } from '../scheduler.js'
 
 /**
  * Parameters for the delete tool
@@ -27,7 +28,8 @@ export function createDeleteTool(): Tool {
   return {
     id: 'people_delete',
     name: 'Delete Person',
-    description: 'Remove a person from the registry by ID or name.',
+    description:
+      'Permanently delete a person. Prefer `people_archive` for soft removal — only use delete when the user explicitly wants the data gone.',
     parameters: {
       type: 'object',
       properties: {
@@ -44,6 +46,9 @@ export function createDeleteTool(): Tool {
 
     async execute(params: Record<string, unknown>, execContext: ExecutionContext): Promise<ToolResult> {
       try {
+        // Lazily ensure the per-user auto-archive job is scheduled.
+        await ensureArchiveScheduled(execContext)
+
         const { id, name } = params as DeleteParams
 
         if (!id && !name) {

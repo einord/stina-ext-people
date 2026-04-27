@@ -6,6 +6,7 @@
 
 import type { Tool, ToolResult, ExecutionContext } from '@stina/extension-api/runtime'
 import { PeopleRepository } from '../db/repository.js'
+import { ensureArchiveScheduled } from '../scheduler.js'
 
 /**
  * Parameters for the get tool
@@ -27,7 +28,8 @@ export function createGetTool(): Tool {
   return {
     id: 'people_get',
     name: 'Get Person',
-    description: 'Get detailed information about a specific person by ID or name.',
+    description:
+      'Get detailed information about a person by ID or name. Calling this signals Stina has interacted with the person — `lastMentionedAt` is bumped automatically.',
     parameters: {
       type: 'object',
       properties: {
@@ -44,6 +46,9 @@ export function createGetTool(): Tool {
 
     async execute(params: Record<string, unknown>, execContext: ExecutionContext): Promise<ToolResult> {
       try {
+        // Lazily ensure the per-user auto-archive job is scheduled.
+        await ensureArchiveScheduled(execContext)
+
         const { id, name } = params as GetParams
 
         if (!id && !name) {
@@ -73,11 +78,16 @@ export function createGetTool(): Tool {
           }
         }
 
+        // Bump lastMentionedAt — fetching the person counts as an interaction
+        await repository.touchLastMentioned(person.id)
+
         const metadata = person.metadata ?? {}
         const data: Record<string, unknown> = {
           id: person.id,
           name: person.name,
           description: person.description,
+          tier: person.tier,
+          archivedAt: person.archivedAt,
           createdAt: person.createdAt,
           updatedAt: person.updatedAt,
         }

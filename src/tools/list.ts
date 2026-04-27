@@ -6,6 +6,10 @@
 
 import type { Tool, ToolResult, ExecutionContext } from '@stina/extension-api/runtime'
 import { PeopleRepository } from '../db/repository.js'
+import { ensureArchiveScheduled } from '../scheduler.js'
+
+/** Allowed tier values for filtering. */
+type PersonTier = 'close' | 'known' | 'transient'
 
 /**
  * Parameters for the list tool
@@ -15,6 +19,10 @@ interface ListParams {
   query?: string
   /** Maximum results (default: 20) */
   limit?: number
+  /** Filter by tier */
+  tier?: PersonTier
+  /** Include archived people in results (default: false) */
+  includeArchived?: boolean
 }
 
 /**
@@ -27,7 +35,8 @@ export function createListTool(): Tool {
   return {
     id: 'people_list',
     name: 'List People',
-    description: 'Search and list people in the registry. Can filter by name.',
+    description:
+      'Search and list people. Filter by `tier` to narrow scope: use `close` for family/close circle, `known` for colleagues/acquaintances, `transient` for casual mentions. Without a tier filter, returns all non-archived people sorted by tier (close first).',
     parameters: {
       type: 'object',
       properties: {
@@ -39,12 +48,25 @@ export function createListTool(): Tool {
           type: 'number',
           description: 'Maximum number of results to return (default: 20)',
         },
+        tier: {
+          type: 'string',
+          enum: ['close', 'known', 'transient'],
+          description: 'Filter by relationship tier',
+        },
+        includeArchived: {
+          type: 'boolean',
+          description: 'Include archived people in the results (default: false)',
+        },
       },
     },
 
     async execute(params: Record<string, unknown>, execContext: ExecutionContext): Promise<ToolResult> {
       try {
-        const { query, limit = 20 } = params as ListParams
+        // Lazily ensure the per-user auto-archive job is scheduled. Helper
+        // swallows its own errors so this never blocks the tool call.
+        await ensureArchiveScheduled(execContext)
+
+        const { query, limit = 20, tier, includeArchived = false } = params as ListParams
 
         // Create repository with user-scoped storage
         const repository = new PeopleRepository(execContext.userStorage)
@@ -52,6 +74,8 @@ export function createListTool(): Tool {
         const people = await repository.list({
           query,
           limit: Math.min(limit, 100), // Cap at 100
+          tier,
+          includeArchived,
         })
 
         if (people.length === 0) {
@@ -76,6 +100,7 @@ export function createListTool(): Tool {
               name: p.name,
               description: p.description,
               relationship: p.metadata?.relationship,
+              tier: p.tier,
             })),
           },
         }

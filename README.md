@@ -11,14 +11,25 @@ Keep track of people mentioned in conversations. [Stina](https://github.com/eino
 
 ## Tools
 
-This extension provides four AI tools:
+This extension provides five AI tools:
 
 | Tool | Description |
 |------|-------------|
-| `people_list` | Search and list people in the registry |
+| `people_list` | Search and list people in the registry (filterable by tier) |
 | `people_get` | Get detailed information about a specific person |
-| `people_upsert` | Add a new person or update existing information |
-| `people_delete` | Remove a person from the registry |
+| `people_upsert` | Add a new person or update existing information (incl. tier) |
+| `people_archive` | Soft-archive a person — hides them from default listings |
+| `people_delete` | Permanently remove a person from the registry |
+
+## Tiers
+
+Every person is classified into one of three tiers, which controls how prominently they surface to Stina:
+
+- **close** — family, partner, close friends. These are surfaced in Stina's initial conversation context.
+- **known** — colleagues and recurring acquaintances. Available on demand but not preloaded.
+- **transient** — one-off mentions. Auto-archived after a configurable inactivity window (default 90 days, see the `transientArchiveDays` setting).
+
+Tier is mandatory when creating a new person. Stina is instructed to ask the user when the right tier isn't obvious from context, and to promote/demote a person via `people_upsert` as relationships change.
 
 ## How It Works
 
@@ -70,6 +81,9 @@ The extension stores data in Stina's database using the `database.own` permissio
 | `phone` | string | Phone number |
 | `birthday` | string | Birthday (YYYY-MM-DD) |
 | `workplace` | string | Workplace or company |
+| `tier` | string | Tier: `close`, `known` or `transient` |
+| `lastMentionedAt` | string | ISO timestamp of the most recent mention |
+| `archivedAt` | string | ISO timestamp when archived (unset when active) |
 
 ## Permissions
 
@@ -118,6 +132,7 @@ src/
     ├── list.ts        # people_list tool
     ├── get.ts         # people_get tool
     ├── upsert.ts      # people_upsert tool
+    ├── archive.ts     # people_archive tool
     └── delete.ts      # people_delete tool
 ```
 

@@ -7,6 +7,12 @@
 import type { Tool, ToolResult, ExecutionContext } from '@stina/extension-api/runtime'
 import { PeopleRepository } from '../db/repository.js'
 import type { PersonMetadata } from '../types.js'
+import { ensureArchiveScheduled } from '../scheduler.js'
+
+/** Allowed tier values for a person. */
+type PersonTier = 'close' | 'known' | 'transient'
+
+const VALID_TIERS: readonly PersonTier[] = ['close', 'known', 'transient']
 
 /**
  * Parameters for the upsert tool
@@ -28,6 +34,8 @@ interface UpsertParams {
   birthday?: string
   /** Workplace or company */
   workplace?: string
+  /** Relationship tier */
+  tier?: PersonTier
 }
 
 /**
@@ -41,7 +49,7 @@ export function createUpsertTool(): Tool {
     id: 'people_upsert',
     name: 'Add/Update Person',
     description:
-      'Add a new person or update an existing person. If a person with the same name exists, their information will be updated.',
+      "Add or update a person. **Tier guidance:** `close` = family, partner, or close friends — these appear in Stina's initial conversation context. `known` = colleagues, regular acquaintances. `transient` = one-off mentions, people met briefly (auto-archived after a period of no mention). When creating a new person and you're unsure which tier fits, ASK THE USER ('Är X någon du står nära, en bekant, eller någon du nämnde i förbigående?') before saving. When updating, only include `tier` if the relationship has clearly changed.",
     parameters: {
       type: 'object',
       properties: {
@@ -77,12 +85,21 @@ export function createUpsertTool(): Tool {
           type: 'string',
           description: 'Workplace or company name',
         },
+        tier: {
+          type: 'string',
+          enum: ['close', 'known', 'transient'],
+          description:
+            'The relationship tier. Required for new persons. For updates, omit unless explicitly changing tier.',
+        },
       },
       required: ['name'],
     },
 
     async execute(params: Record<string, unknown>, execContext: ExecutionContext): Promise<ToolResult> {
       try {
+        // Lazily ensure the per-user auto-archive job is scheduled.
+        await ensureArchiveScheduled(execContext)
+
         const {
           id,
           name,
@@ -92,6 +109,7 @@ export function createUpsertTool(): Tool {
           phone,
           birthday,
           workplace,
+          tier,
         } = params as Partial<UpsertParams>
 
         // When updating by ID, name is optional; when creating/upserting by name, name is required
@@ -99,6 +117,14 @@ export function createUpsertTool(): Tool {
           return {
             success: false,
             error: 'Name is required when not updating by ID',
+          }
+        }
+
+        // Validate tier value if provided
+        if (tier !== undefined && !VALID_TIERS.includes(tier)) {
+          return {
+            success: false,
+            error: `Invalid tier "${tier}". Must be one of: ${VALID_TIERS.join(', ')}`,
           }
         }
 
@@ -150,7 +176,12 @@ export function createUpsertTool(): Tool {
             description,
             // Only update metadata if at least one metadata field was provided
             metadata: hasMetadataFields ? mergedMetadata : undefined,
+            // Preserve existing tier if not explicitly provided
+            tier,
           })
+
+          // Bump lastMentionedAt — update() does not do this automatically per the contract
+          await repository.touchLastMentioned(updated!.id)
 
           return {
             success: true,
@@ -159,6 +190,7 @@ export function createUpsertTool(): Tool {
               name: updated!.name,
               description: updated!.description,
               metadata: updated!.metadata,
+              tier: updated!.tier,
               created: false,
               message: `Updated information for "${updated!.name}"`,
             },
@@ -173,11 +205,28 @@ export function createUpsertTool(): Tool {
         if (birthday?.trim()) metadata.birthday = birthday.trim()
         if (workplace?.trim()) metadata.workplace = workplace.trim()
 
+        // Check whether the person already exists by name — determines whether tier is required
+        const existingByName = await repository.getByName(name!.trim())
+
+        if (!existingByName && tier === undefined) {
+          // Creating a brand new person — tier is mandatory
+          return {
+            success: false,
+            error:
+              'tier is required when creating a new person — ask the user which tier fits (close = family/close friends, known = colleagues/acquaintances, transient = one-off mentions)',
+          }
+        }
+
         const { person, created } = await repository.upsert({
           name: name!.trim(),
           description,
           metadata: Object.keys(metadata).length > 0 ? metadata : undefined,
+          // On create the tier is required and present; on update keep existing unless explicitly changed
+          tier,
         })
+
+        // Bump lastMentionedAt — upsert() does not do this automatically per the contract
+        await repository.touchLastMentioned(person.id)
 
         return {
           success: true,
@@ -186,6 +235,7 @@ export function createUpsertTool(): Tool {
             name: person.name,
             description: person.description,
             metadata: person.metadata,
+            tier: person.tier,
             created,
             message: created
               ? `Added "${person.name}" to the registry`
