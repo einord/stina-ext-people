@@ -51,49 +51,53 @@
           },
           "searchParam": "query",
           "limitParam": "limit",
-          "idParam": "id"
-        },
-        "fields": [
-          {
-            "id": "name",
-            "title": "Name",
-            "type": "string",
-            "validation": {
-              "required": true
+          "idParam": "id",
+          "editView": {
+            "content": {
+              "component": "VerticalStack",
+              "gap": 1,
+              "children": [
+                {
+                  "component": "TextInput",
+                  "label": "Name",
+                  "value": "$item.name"
+                },
+                {
+                  "component": "TextArea",
+                  "label": "Notes",
+                  "rows": 5,
+                  "value": "$item.description"
+                },
+                {
+                  "component": "TextInput",
+                  "label": "Relationship",
+                  "value": "$item.relationship"
+                },
+                {
+                  "component": "TextInput",
+                  "label": "Email",
+                  "value": "$item.email"
+                },
+                {
+                  "component": "TextInput",
+                  "label": "Phone",
+                  "value": "$item.phone"
+                },
+                {
+                  "component": "TextInput",
+                  "label": "Birthday",
+                  "placeholder": "YYYY-MM-DD",
+                  "value": "$item.birthday"
+                },
+                {
+                  "component": "TextInput",
+                  "label": "Workplace",
+                  "value": "$item.workplace"
+                }
+              ]
             }
-          },
-          {
-            "id": "description",
-            "title": "Notes",
-            "type": "string"
-          },
-          {
-            "id": "relationship",
-            "title": "Relationship",
-            "type": "string"
-          },
-          {
-            "id": "email",
-            "title": "Email",
-            "type": "string"
-          },
-          {
-            "id": "phone",
-            "title": "Phone",
-            "type": "string"
-          },
-          {
-            "id": "birthday",
-            "title": "Birthday",
-            "description": "Use YYYY-MM-DD",
-            "type": "string"
-          },
-          {
-            "id": "workplace",
-            "title": "Workplace",
-            "type": "string"
           }
-        ]
+        }
       }
     ],
     "tools": [
