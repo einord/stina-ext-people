@@ -104,17 +104,20 @@
       {
         "id": "people_list",
         "name": "List People",
-        "description": "Search and list people in the registry. Can filter by name."
+        "description": "Search and list people in the registry. Can filter by name.",
+        "requiresConfirmation": false
       },
       {
         "id": "people_get",
         "name": "Get Person",
-        "description": "Get detailed information about a specific person by ID or name."
+        "description": "Get detailed information about a specific person by ID or name.",
+        "requiresConfirmation": false
       },
       {
         "id": "people_upsert",
         "name": "Add/Update Person",
-        "description": "Add a new person or update an existing person's information."
+        "description": "Add a new person or update an existing person's information.",
+        "requiresConfirmation": false
       },
       {
         "id": "people_delete",
