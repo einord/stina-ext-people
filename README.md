@@ -1,3 +1,5 @@
+> **Moved to Forgejo:** This project now lives at [forgejo.nyqvist.app/jonte/stina-ext-people](https://forgejo.nyqvist.app/jonte/stina-ext-people). The GitHub repository is archived and kept as a read-only pointer to the new home.
+
 # People Registry for Stina
 
 Keep track of people mentioned in conversations. [Stina](https://github.com/einord/stina) can remember names, relationships, and details about the people in your life.
